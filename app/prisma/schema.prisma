@@ -1,0 +1,140 @@
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/codetracker/app/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+// User model for authentication
+model User {
+  id       String    @id @default(cuid())
+  email    String    @unique
+  password String
+  name     String?
+  sessions Session[]
+  accounts Account[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Categories for programming languages
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   // Hex color for UI
+  courses   Course[]
+  goals     Goal[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Learning platforms
+enum Platform {
+  UDEMY
+  FREECODECAMP
+  YOUTUBE
+  OTHER
+}
+
+// Course/Video tracking
+model Course {
+  id            String      @id @default(cuid())
+  title         String
+  description   String?
+  platform      Platform
+  platformUrl   String?     // Link to course/video
+  instructor    String?
+  duration      Float?      // Total hours
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  difficulty    String?     // Beginner, Intermediate, Advanced
+  imageUrl      String?     // Course thumbnail
+  progress      Progress[]
+  notes         Note[]
+  isCompleted   Boolean     @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+// Progress tracking for courses
+model Progress {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  percentage  Float    @default(0) // 0-100
+  timeSpent   Float?   // Hours spent
+  lastSession DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Personal notes and bookmarks
+model Note {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  timestamp Float?   // Video timestamp if applicable
+  isBookmark Boolean @default(false)
+  aiSummary String?  // AI-generated summary
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Learning goals
+model Goal {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  targetDate  DateTime?
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  priority    String    @default("medium") // low, medium, high
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
